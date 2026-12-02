@@ -1,0 +1,589 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Verified Admin KP PROJECT identity (requires Google email_verified == true)
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email == 'kevinanugrah1092@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isHttpUrlOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.*'));
+    }
+
+    function isReservedAdminDisplayName(name) {
+      return name is string && name.lower().matches('.*admin[\\s_\\-]*kp[\\s_\\-]*project.*');
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.email is string && data.email.size() >= 1 && data.email.size() <= 150 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoUrl' in data) || isHttpUrlOrEmpty(data.photoUrl, 1000)) &&
+             data.role in ['USER', 'ADMIN'] &&
+             (!('joinedAt' in data) || (data.joinedAt is string && data.joinedAt.size() <= 40)) &&
+             (!('loginCount' in data) || (data.loginCount is int && data.loginCount >= 0)) &&
+             (!('lastActiveAt' in data) || (data.lastActiveAt is timestamp && data.lastActiveAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.uid is string && data.uid == adminUid &&
+             data.email is string && data.email == 'kevinanugrah1092@gmail.com' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMovie(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+             data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 1500 &&
+             data.videoUrl.matches('^https?://.*') &&
+             (!('backdropUrl' in data) || (data.backdropUrl is string && data.backdropUrl.size() <= 1000)) &&
+             (!('localFilePath' in data) || (data.localFilePath is string && data.localFilePath.size() <= 1000)) &&
+             (!('trailerUrl' in data) || isHttpUrlOrEmpty(data.trailerUrl, 1500)) &&
+             (!('backupVideoUrl' in data) || (data.backupVideoUrl is string && data.backupVideoUrl.size() <= 1500)) &&
+             (!('storageProvider' in data) || (data.storageProvider is string && data.storageProvider.size() <= 40)) &&
+             (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500)) &&
+             (!('posterStoragePath' in data) || (data.posterStoragePath is string && data.posterStoragePath.size() <= 500)) &&
+             (!('trailerStoragePath' in data) || (data.trailerStoragePath is string && data.trailerStoragePath.size() <= 500)) &&
+             (!('videoMimeType' in data) || (data.videoMimeType is string && data.videoMimeType.size() <= 80)) &&
+             (!('videoCodec' in data) || (data.videoCodec is string && data.videoCodec.size() <= 60)) &&
+             (!('audioCodec' in data) || (data.audioCodec is string && data.audioCodec.size() <= 60)) &&
+             (!('videoWidth' in data) || (data.videoWidth is int && data.videoWidth >= 0 && data.videoWidth <= 16384)) &&
+             (!('videoHeight' in data) || (data.videoHeight is int && data.videoHeight >= 0 && data.videoHeight <= 16384)) &&
+             (!('durationMs' in data) || (data.durationMs is int && data.durationMs >= 0)) &&
+             (!('fileSizeBytes' in data) || (data.fileSizeBytes is int && data.fileSizeBytes >= 0)) &&
+             data.year is int && data.year >= 1900 && data.year <= 2100 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 10 &&
+             data.duration is string && data.duration.size() <= 40 &&
+             data.director is string && data.director.size() <= 100 &&
+             data.views is int && data.views >= 0 &&
+             data.featured is bool &&
+             data.popular is bool &&
+             data.newRelease is bool &&
+             data.addedByAdmin is bool &&
+             data.orientation in ['landscape', 'portrait'] &&
+             data.status in ['UPLOADING', 'PUBLISHED'] &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBuildDistribution(data, releaseId) {
+      return data.releaseId is string && data.releaseId == releaseId &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 40 &&
+             data.versionCode is int && data.versionCode >= 1 &&
+             data.apkFileName is string && data.apkFileName.size() >= 1 && data.apkFileName.size() <= 120 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 1 &&
+             data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 500 &&
+             data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 1500 &&
+             data.downloadUrl.matches('^https://.*') &&
+             (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128)) &&
+             data.generatedByUid is string && data.generatedByUid.size() >= 1 && data.generatedByUid.size() <= 128 &&
+             data.generatedByName is string && data.generatedByName.size() >= 1 && data.generatedByName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data, userId, movieId) {
+      return data.movieId is string && data.movieId == movieId &&
+             data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.orientation in ['landscape', 'portrait'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchHistoryItem(data, userId, movieId) {
+      return data.movieId is string && data.movieId == movieId &&
+             data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+             data.orientation in ['landscape', 'portrait'] &&
+             data.positionMs is int && data.positionMs >= 0 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             (!('completed' in data) || data.completed is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMovieRating(data, movieId, ratingUserId) {
+      return data.movieId is string && data.movieId == movieId &&
+             data.userId is string && data.userId == ratingUserId &&
+             data.stars is int && data.stars >= 1 && data.stars <= 10 &&
+             (!('raterRole' in data) || data.raterRole in ['USER', 'ADMIN']) &&
+             (!('countAsViewerRating' in data) || data.countAsViewerRating is bool) &&
+             (isVerifiedAdminEmail() || (
+               (!('raterRole' in data) || data.raterRole == 'USER') &&
+               (!('countAsViewerRating' in data) || data.countAsViewerRating == true)
+             )) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMovieComment(data, movieId) {
+      return data.movieId is string && data.movieId == movieId &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             (isVerifiedAdminEmail() || !isReservedAdminDisplayName(data.authorName)) &&
+             isHttpUrlOrEmpty(data.authorPhotoUrl, 1000) &&
+             data.authorRole in ['USER', 'ADMIN'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.parentCommentId is string && data.parentCommentId.size() <= 128 &&
+             data.adminReply is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupportThread(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             (isVerifiedAdminEmail() || !isReservedAdminDisplayName(data.userName)) &&
+             isHttpUrlOrEmpty(data.userPhotoUrl, 1000) &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderRole in ['USER', 'ADMIN'] &&
+             data.unreadByAdmin is int && data.unreadByAdmin >= 0 &&
+             data.unreadByUser is int && data.unreadByUser >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupportMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             (isVerifiedAdminEmail() || !isReservedAdminDisplayName(data.senderName)) &&
+             isHttpUrlOrEmpty(data.senderPhotoUrl, 1000) &&
+             data.senderRole in ['USER', 'ADMIN'] &&
+             data.text is string && data.text.size() <= 2000 &&
+             isHttpUrlOrEmpty(data.screenshotUrl, 1000) &&
+             (data.text.size() >= 1 || data.screenshotUrl.size() >= 1) &&
+             data.readByRecipient is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+             data.type in ['NEW_MOVIE', 'COMMENT_REPLY', 'CHAT_MESSAGE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.movieId is string && data.movieId.size() <= 128 &&
+             isHttpUrlOrEmpty(data.posterUrl, 1000) &&
+             data.chatUserId is string && data.chatUserId.size() <= 128 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 4. Collection Rules
+
+    // Users collection: PII isolated to owner or verified Admin KP PROJECT; role non-escalatable
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isVerifiedAdminEmail());
+      allow list: if isVerifiedAdminEmail();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'role', 'joinedAt', 'loginCount', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+                       (
+                         (isVerifiedAdminEmail() && incoming().role == 'ADMIN') ||
+                         (!isVerifiedAdminEmail() && incoming().role == 'USER' && !isReservedAdminDisplayName(incoming().displayName))
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isVerifiedAdminEmail() ||
+                         !isReservedAdminDisplayName(incoming().displayName)
+                       ) &&
+                       (
+                         incoming().role == existing().role ||
+                         (isVerifiedAdminEmail() && incoming().role == 'ADMIN')
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'displayName', 'photoUrl', 'role', 'joinedAt',
+                         'loginCount', 'lastActiveAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isVerifiedAdminEmail());
+
+      // User-scoped Watchlist subcollection
+      match /watchlist/{movieId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(movieId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         request.auth.uid == userId &&
+                         isValidWatchlistItem(incoming(), userId, movieId) &&
+                         incoming().keys().hasAll(['movieId', 'userId', 'title', 'posterUrl', 'category', 'orientation', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['movieId', 'userId', 'title', 'posterUrl', 'category', 'orientation', 'createdAt', 'updatedAt']);
+
+        allow update: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         request.auth.uid == userId &&
+                         isValidWatchlistItem(incoming(), userId, movieId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().movieId == existing().movieId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'posterUrl', 'category', 'orientation', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(movieId) && request.auth.uid == userId;
+      }
+
+      // User-scoped Continue Watching History subcollection
+      match /history/{movieId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(movieId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         request.auth.uid == userId &&
+                         isValidWatchHistoryItem(incoming(), userId, movieId) &&
+                         incoming().keys().hasAll(['movieId', 'userId', 'title', 'posterUrl', 'orientation', 'positionMs', 'durationMs', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['movieId', 'userId', 'title', 'posterUrl', 'orientation', 'positionMs', 'durationMs', 'completed', 'createdAt', 'updatedAt']);
+
+        allow update: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         request.auth.uid == userId &&
+                         isValidWatchHistoryItem(incoming(), userId, movieId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().movieId == existing().movieId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'posterUrl', 'orientation', 'positionMs', 'durationMs', 'completed', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(movieId) && request.auth.uid == userId;
+      }
+    }
+
+    // Admins collection: exclusively verified Admin KP PROJECT
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isVerifiedAdminEmail());
+      allow list: if isVerifiedAdminEmail();
+
+      allow create: if isVerifiedAdminEmail() &&
+                       isValidId(adminUid) &&
+                       request.auth.uid == adminUid &&
+                       isValidAdminRecord(incoming(), adminUid) &&
+                       incoming().keys().hasAll(['uid', 'email', 'name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'name', 'createdAt', 'updatedAt']);
+
+      allow update: if isVerifiedAdminEmail() &&
+                       isValidId(adminUid) &&
+                       request.auth.uid == adminUid &&
+                       isValidAdminRecord(incoming(), adminUid) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'updatedAt']);
+
+      allow delete: if isVerifiedAdminEmail() && isValidId(adminUid);
+    }
+
+    // Movies catalog: regular users read ONLY PUBLISHED movies; Admin KP PROJECT creates/updates/deletes
+    match /movies/{movieId} {
+      allow get: if isSignedIn() && isValidId(movieId) && (existing().status == 'PUBLISHED' || isVerifiedAdminEmail());
+      allow list: if isSignedIn() && (existing().status == 'PUBLISHED' || isVerifiedAdminEmail());
+
+      allow create: if isVerifiedAdminEmail() &&
+                       isValidId(movieId) &&
+                       isValidMovie(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'title', 'description', 'category', 'posterUrl', 'videoUrl',
+                         'year', 'rating', 'duration', 'director', 'views',
+                         'featured', 'popular', 'newRelease', 'addedByAdmin',
+                         'orientation', 'status', 'createdByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'description', 'category', 'posterUrl', 'backdropUrl',
+                         'videoUrl', 'localFilePath', 'trailerUrl', 'backupVideoUrl', 'storageProvider',
+                         'storagePath', 'posterStoragePath', 'trailerStoragePath',
+                         'videoMimeType', 'videoCodec', 'audioCodec', 'videoWidth', 'videoHeight',
+                         'durationMs', 'fileSizeBytes',
+                         'year', 'rating', 'duration', 'director', 'views',
+                         'featured', 'popular', 'newRelease', 'addedByAdmin',
+                         'orientation', 'status', 'createdByUid', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(movieId) &&
+                       isValidMovie(incoming()) && (
+                         (
+                           isVerifiedAdminEmail() &&
+                           incoming().createdByUid == existing().createdByUid &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'description', 'category', 'posterUrl', 'backdropUrl',
+                             'videoUrl', 'localFilePath', 'trailerUrl', 'backupVideoUrl', 'storageProvider',
+                             'storagePath', 'posterStoragePath', 'trailerStoragePath',
+                             'videoMimeType', 'videoCodec', 'audioCodec', 'videoWidth', 'videoHeight',
+                             'durationMs', 'fileSizeBytes',
+                             'year', 'rating', 'duration', 'director', 'views',
+                             'featured', 'popular', 'newRelease', 'addedByAdmin',
+                             'orientation', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().status == 'PUBLISHED' &&
+                           incoming().status == 'PUBLISHED' &&
+                           incoming().views == existing().views + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['views', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isVerifiedAdminEmail() && isValidId(movieId);
+
+      // Per-movie ratings: one rating doc keyed by userId; contains zero PII
+      match /ratings/{ratingUserId} {
+        allow get: if isSignedIn() && isValidId(movieId) && isValidId(ratingUserId);
+        allow list: if isSignedIn();
+
+        allow create: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         isValidId(ratingUserId) &&
+                         request.auth.uid == ratingUserId &&
+                         isValidMovieRating(incoming(), movieId, ratingUserId) &&
+                         exists(/databases/$(database)/documents/movies/$(movieId)) &&
+                         incoming().keys().hasAll(['movieId', 'userId', 'stars', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['movieId', 'userId', 'stars', 'raterRole', 'countAsViewerRating', 'createdAt', 'updatedAt']);
+
+        allow update: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         isValidId(ratingUserId) &&
+                         request.auth.uid == ratingUserId &&
+                         isValidMovieRating(incoming(), movieId, ratingUserId) &&
+                         incoming().movieId == existing().movieId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'raterRole', 'countAsViewerRating', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(movieId) && isValidId(ratingUserId) && (request.auth.uid == ratingUserId || isVerifiedAdminEmail());
+      }
+
+      // Per-movie comments & verified Admin KP PROJECT replies
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(movieId) && isValidId(commentId);
+        allow list: if isSignedIn();
+
+        allow create: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         isValidId(commentId) &&
+                         isValidMovieComment(incoming(), movieId) &&
+                         incoming().userId == request.auth.uid &&
+                         exists(/databases/$(database)/documents/movies/$(movieId)) &&
+                         incoming().keys().hasAll([
+                           'movieId', 'userId', 'authorName', 'authorPhotoUrl', 'authorRole',
+                           'text', 'parentCommentId', 'adminReply', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'movieId', 'userId', 'authorName', 'authorPhotoUrl', 'authorRole',
+                           'text', 'parentCommentId', 'adminReply', 'createdAt', 'updatedAt'
+                         ]) &&
+                         (
+                           (isVerifiedAdminEmail() && incoming().authorRole == 'ADMIN') ||
+                           (!isVerifiedAdminEmail() && incoming().authorRole == 'USER' && incoming().adminReply == false && incoming().parentCommentId == '')
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(movieId) &&
+                         isValidId(commentId) &&
+                         existing().userId == request.auth.uid &&
+                         isValidMovieComment(incoming(), movieId) &&
+                         incoming().movieId == existing().movieId &&
+                         incoming().userId == existing().userId &&
+                         incoming().authorRole == existing().authorRole &&
+                         incoming().adminReply == existing().adminReply &&
+                         incoming().parentCommentId == existing().parentCommentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text', 'authorName', 'authorPhotoUrl', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(movieId) && isValidId(commentId) && (existing().userId == request.auth.uid || isVerifiedAdminEmail());
+      }
+    }
+
+    // CollectionGroup read access: signed-in viewers read non-PII rating scores to compute X/10 poster averages
+    match /{path=**}/ratings/{ratingUserId} {
+      allow list: if isSignedIn();
+    }
+
+    match /{path=**}/comments/{commentId} {
+      allow list: if isVerifiedAdminEmail();
+    }
+
+    // Support Chat: strictly isolated per user thread; Admin KP PROJECT can read and reply to all threads
+    match /supportChats/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isVerifiedAdminEmail());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isVerifiedAdminEmail());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isVerifiedAdminEmail()) &&
+                       isValidSupportThread(incoming(), userId) &&
+                       (isVerifiedAdminEmail() || incoming().lastSenderRole == 'USER') &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'userPhotoUrl', 'lastMessage', 'lastSenderRole',
+                         'unreadByAdmin', 'unreadByUser', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'userPhotoUrl', 'lastMessage', 'lastSenderRole',
+                         'unreadByAdmin', 'unreadByUser', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isVerifiedAdminEmail()) &&
+                       isValidSupportThread(incoming(), userId) &&
+                       (isVerifiedAdminEmail() || incoming().lastSenderRole == existing().lastSenderRole || incoming().lastSenderRole == 'USER') &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'userName', 'userPhotoUrl', 'lastMessage', 'lastSenderRole',
+                         'unreadByAdmin', 'unreadByUser', 'updatedAt'
+                       ]);
+
+      allow delete: if isVerifiedAdminEmail() && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(messageId) && (request.auth.uid == userId || isVerifiedAdminEmail());
+        allow list: if isSignedIn() && (request.auth.uid == userId || isVerifiedAdminEmail());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(messageId) &&
+                         isValidSupportMessage(incoming(), userId) &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'senderId', 'senderName', 'senderPhotoUrl', 'senderRole',
+                           'text', 'screenshotUrl', 'readByRecipient', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'senderId', 'senderName', 'senderPhotoUrl', 'senderRole',
+                           'text', 'screenshotUrl', 'readByRecipient', 'createdAt', 'updatedAt'
+                         ]) &&
+                         (
+                           (isVerifiedAdminEmail() && incoming().senderRole == 'ADMIN') ||
+                           (!isVerifiedAdminEmail() && request.auth.uid == userId && incoming().senderRole == 'USER')
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(messageId) &&
+                         (request.auth.uid == userId || isVerifiedAdminEmail()) &&
+                         isValidSupportMessage(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().senderRole == existing().senderRole &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readByRecipient', 'updatedAt']);
+
+        allow delete: if isVerifiedAdminEmail() && isValidId(userId) && isValidId(messageId);
+      }
+    }
+
+    // Real-Time App Notifications feed
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (
+        existing().recipientId == 'ALL' ||
+        existing().recipientId == request.auth.uid ||
+        (isVerifiedAdminEmail() && existing().recipientId == 'ADMIN')
+      );
+      allow list: if isSignedIn() && (
+        resource.data.recipientId == 'ALL' ||
+        resource.data.recipientId == request.auth.uid ||
+        (isVerifiedAdminEmail() && resource.data.recipientId == 'ADMIN')
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidNotification(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'recipientId', 'type', 'title', 'message', 'movieId', 'posterUrl',
+                         'chatUserId', 'createdByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'recipientId', 'type', 'title', 'message', 'movieId', 'posterUrl',
+                         'chatUserId', 'createdByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       (
+                         isVerifiedAdminEmail() ||
+                         (incoming().type == 'CHAT_MESSAGE' && incoming().recipientId == 'ADMIN' && incoming().chatUserId == request.auth.uid)
+                       );
+
+      allow delete: if isVerifiedAdminEmail() && isValidId(notifId);
+    }
+
+    // Admin-only APK Build Distribution Links (strict RBAC: regular users & unauth denied)
+    match /buildDistribution/{releaseId} {
+      allow get: if isVerifiedAdminEmail() && isValidId(releaseId);
+      allow list: if isVerifiedAdminEmail();
+
+      allow create: if isVerifiedAdminEmail() &&
+                       isValidId(releaseId) &&
+                       isValidBuildDistribution(incoming(), releaseId) &&
+                       incoming().generatedByUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'releaseId', 'versionName', 'versionCode', 'apkFileName', 'fileSizeBytes',
+                         'storagePath', 'downloadUrl', 'generatedByUid', 'generatedByName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'releaseId', 'versionName', 'versionCode', 'apkFileName', 'fileSizeBytes',
+                         'storagePath', 'downloadUrl', 'sha256', 'generatedByUid', 'generatedByName',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isVerifiedAdminEmail() &&
+                       isValidId(releaseId) &&
+                       isValidBuildDistribution(incoming(), releaseId) &&
+                       incoming().releaseId == existing().releaseId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'versionName', 'versionCode', 'apkFileName', 'fileSizeBytes',
+                         'storagePath', 'downloadUrl', 'sha256', 'generatedByUid', 'generatedByName', 'updatedAt'
+                       ]);
+
+      allow delete: if isVerifiedAdminEmail() && isValidId(releaseId);
+    }
+  }
+}

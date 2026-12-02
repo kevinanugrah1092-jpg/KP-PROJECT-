@@ -1,0 +1,6 @@
+{
+  "name": "KP PROJECT MOVIE",
+  "description": "Aplikasi streaming film bioskop & serial lengkap dengan pemutar video HD, trailer, rekomendasi, dan dashboard admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

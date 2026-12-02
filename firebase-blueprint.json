@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and server-controlled RBAC role in KP PROJECT MOVIE.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "joinedAt": { "type": "string" },
+        "loginCount": { "type": "integer" },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative server record for the verified KP PROJECT administrator account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt", "updatedAt"]
+    },
+    "Movie": {
+      "title": "Movie",
+      "description": "Shared online catalog movie synced across all devices.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "backdropUrl": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "localFilePath": { "type": "string" },
+        "trailerUrl": { "type": "string" },
+        "backupVideoUrl": { "type": "string" },
+        "storageProvider": { "type": "string" },
+        "storagePath": { "type": "string" },
+        "posterStoragePath": { "type": "string" },
+        "trailerStoragePath": { "type": "string" },
+        "videoMimeType": { "type": "string" },
+        "videoCodec": { "type": "string" },
+        "audioCodec": { "type": "string" },
+        "videoWidth": { "type": "integer" },
+        "videoHeight": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "fileSizeBytes": { "type": "integer" },
+        "year": { "type": "integer" },
+        "rating": { "type": "number" },
+        "duration": { "type": "string" },
+        "director": { "type": "string" },
+        "views": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "popular": { "type": "boolean" },
+        "newRelease": { "type": "boolean" },
+        "addedByAdmin": { "type": "boolean" },
+        "orientation": { "type": "string", "enum": ["landscape", "portrait"] },
+        "status": { "type": "string", "enum": ["UPLOADING", "PUBLISHED"] },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "description", "category", "posterUrl", "videoUrl",
+        "year", "rating", "duration", "director", "views",
+        "featured", "popular", "newRelease", "addedByAdmin",
+        "orientation", "status", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Movie bookmarked by a specific user.",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "orientation": { "type": "string", "enum": ["landscape", "portrait"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["movieId", "userId", "title", "posterUrl", "category", "orientation", "createdAt", "updatedAt"]
+    },
+    "WatchHistoryItem": {
+      "title": "WatchHistoryItem",
+      "description": "User playback progress and continue-watching status.",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "orientation": { "type": "string", "enum": ["landscape", "portrait"] },
+        "positionMs": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["movieId", "userId", "title", "posterUrl", "orientation", "positionMs", "durationMs", "createdAt", "updatedAt"]
+    },
+    "MovieRating": {
+      "title": "MovieRating",
+      "description": "User 1-10 rating for a published movie.",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "string" },
+        "userId": { "type": "string" },
+        "stars": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "raterRole": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "countAsViewerRating": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["movieId", "userId", "stars", "createdAt", "updatedAt"]
+    },
+    "MovieComment": {
+      "title": "MovieComment",
+      "description": "Comment or verified admin reply on a movie detail screen.",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "authorRole": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "text": { "type": "string" },
+        "parentCommentId": { "type": "string" },
+        "adminReply": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "movieId", "userId", "authorName", "authorPhotoUrl", "authorRole",
+        "text", "parentCommentId", "adminReply", "createdAt", "updatedAt"
+      ]
+    },
+    "SupportThread": {
+      "title": "SupportThread",
+      "description": "Private support chat thread metadata between a user and Admin KP PROJECT.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhotoUrl": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastSenderRole": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "unreadByAdmin": { "type": "integer" },
+        "unreadByUser": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "userName", "userPhotoUrl", "lastMessage", "lastSenderRole",
+        "unreadByAdmin", "unreadByUser", "createdAt", "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Individual message (text + optional screenshot URL) in a user's support chat.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhotoUrl": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "text": { "type": "string" },
+        "screenshotUrl": { "type": "string" },
+        "readByRecipient": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "senderId", "senderName", "senderPhotoUrl", "senderRole",
+        "text", "screenshotUrl", "readByRecipient", "createdAt", "updatedAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Real-time notification event for newly published movies, admin comment replies, and support chat.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "type": { "type": "string", "enum": ["NEW_MOVIE", "COMMENT_REPLY", "CHAT_MESSAGE"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "movieId": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "chatUserId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "recipientId", "type", "title", "message", "movieId", "posterUrl",
+        "chatUserId", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "BuildDistribution": {
+      "title": "BuildDistribution",
+      "description": "Admin-only KP PROJECT MOVIE APK build distribution link stored in Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "releaseId": { "type": "string" },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "apkFileName": { "type": "string" },
+        "fileSizeBytes": { "type": "integer" },
+        "storagePath": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "sha256": { "type": "string" },
+        "generatedByUid": { "type": "string" },
+        "generatedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "releaseId", "versionName", "versionCode", "apkFileName", "fileSizeBytes",
+        "storagePath", "downloadUrl", "generatedByUid", "generatedByName", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profile isolated per owner or verified admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Verified KP PROJECT admin record."
+    },
+    "/movies/{movieId}": {
+      "schema": { "$ref": "Movie" },
+      "description": "Centralized online movie catalog."
+    },
+    "/movies/{movieId}/ratings/{ratingUserId}": {
+      "schema": { "$ref": "MovieRating" },
+      "description": "One 1-10 rating per authenticated user per movie."
+    },
+    "/movies/{movieId}/comments/{commentId}": {
+      "schema": { "$ref": "MovieComment" },
+      "description": "Real-time comments and verified admin replies per movie."
+    },
+    "/users/{userId}/watchlist/{movieId}": {
+      "schema": { "$ref": "WatchlistItem" },
+      "description": "User-scoped watchlist items."
+    },
+    "/users/{userId}/history/{movieId}": {
+      "schema": { "$ref": "WatchHistoryItem" },
+      "description": "User-scoped continue watching history."
+    },
+    "/supportChats/{userId}": {
+      "schema": { "$ref": "SupportThread" },
+      "description": "User-isolated support thread metadata between user and Admin KP PROJECT."
+    },
+    "/supportChats/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "SupportMessage" },
+      "description": "Messages within a user's support chat thread."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "AppNotification" },
+      "description": "Real-time notifications feed for published movies, replies, and support chat."
+    },
+    "/buildDistribution/{releaseId}": {
+      "schema": { "$ref": "BuildDistribution" },
+      "description": "Admin-only APK build download distribution links."
+    }
+  }
+}

@@ -1,0 +1,75 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email == 'kevinanugrah1092@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Movie videos, trailers, and posters: only verified Admin KP PROJECT can upload/modify; signed-in users can stream/view
+    match /videos/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedAdminEmail() &&
+                      request.resource.size > 0 &&
+                      request.resource.contentType.matches('video/.*');
+    }
+
+    match /trailers/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedAdminEmail() &&
+                      request.resource.size > 0 &&
+                      request.resource.contentType.matches('video/.*');
+    }
+
+    match /posters/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedAdminEmail() &&
+                      request.resource.size > 0 &&
+                      request.resource.size <= 15 * 1024 * 1024 &&
+                      request.resource.contentType.matches('image/.*');
+    }
+
+    // User profile avatars & support chat screenshots scoped strictly to owner or verified Admin
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() &&
+                      (request.auth.uid == userId || isVerifiedAdminEmail()) &&
+                      request.resource.size > 0 &&
+                      request.resource.size <= 10 * 1024 * 1024 &&
+                      request.resource.contentType.matches('image/.*');
+    }
+
+    match /support_screenshots/{userId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isVerifiedAdminEmail());
+      allow write: if isSignedIn() &&
+                      (request.auth.uid == userId || isVerifiedAdminEmail()) &&
+                      request.resource.size > 0 &&
+                      request.resource.size <= 10 * 1024 * 1024 &&
+                      request.resource.contentType.matches('image/.*');
+    }
+
+    // Legacy unnested avatar/screenshot paths (read-only backwards compatibility)
+    match /avatars/{fileName} {
+      allow read: if isSignedIn();
+    }
+
+    match /support_screenshots/{fileName} {
+      allow read: if isSignedIn();
+    }
+
+    // Admin-only APK build distribution artifacts
+    match /admin_builds/{fileName} {
+      allow read, write: if isVerifiedAdminEmail();
+    }
+  }
+}

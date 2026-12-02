@@ -1,0 +1,17 @@
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+bin/
+gen/
+out/
+build/
+.gradle/
+app/build/
+.idea/
+local.properties
+*-debug.log
+firestore-debug.log
+firebase-debug.log
+.DS_Store
